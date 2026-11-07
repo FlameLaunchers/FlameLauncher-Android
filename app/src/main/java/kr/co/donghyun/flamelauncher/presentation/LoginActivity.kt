@@ -2,6 +2,9 @@ package kr.co.donghyun.flamelauncher.presentation
 
 import kr.co.donghyun.flamelauncher.R
 import android.content.Intent
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -75,6 +78,23 @@ class LoginActivity : BaseActivity() {
                             WebView(ctx).apply {
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
+
+                                // ⚠️ 안드로이드 WebView 의 기본 UA 에는 "; wv" 가 들어간다.
+                                //    마이크로소프트 로그인은 그걸 보고 **임베디드 웹뷰를 차단**하는데,
+                                //    차단 화면이 아니라 **빈 흰 화면**이 뜬다(이슈 #3).
+                                //    iOS 의 WKWebView 는 사파리와 같은 UA 라 애초에 걸리지 않는다 —
+                                //    같은 client_id·리디렉션인데 iOS 만 되던 이유가 이것이다.
+                                settings.userAgentString =
+                                    settings.userAgentString.replace("; wv", "")
+
+                                // login.live.com 은 교차 사이트 쿠키를 쓴다. 웹뷰는 그걸 기본으로
+                                // 막아서(앱마다 다름) 로그인 폼이 통째로 안 뜰 수 있다.
+                                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+                                // 로그인 과정에서 window.open / JS 대화상자가 나온다.
+                                // WebChromeClient 가 없으면 그 호출이 조용히 버려진다.
+                                webChromeClient = WebChromeClient()
+
                                 webViewClient = object : WebViewClient() {
                                     override fun shouldOverrideUrlLoading(
                                         view: WebView?,
@@ -87,6 +107,20 @@ class LoginActivity : BaseActivity() {
                                             return true
                                         }
                                         return false
+                                    }
+
+                                    // ⚠️ 예전에는 오류를 아무도 안 받아서 **흰 화면만** 남았다.
+                                    //    사용자가 "로그인이 안 된다" 외에 말할 수 있는 게 없었다(이슈 #3).
+                                    //    메인 프레임 오류만 올린다 — 광고·추적 리소스 실패는 정상이다.
+                                    override fun onReceivedError(
+                                        view: WebView?,
+                                        request: WebResourceRequest?,
+                                        error: WebResourceError?
+                                    ) {
+                                        if (request?.isForMainFrame != true) return
+                                        viewModel.noteWebError(
+                                            "${error?.description ?: "알 수 없는 오류"} (${request.url})"
+                                        )
                                     }
                                 }
                                 loadUrl(viewModel.getAuthUrl())

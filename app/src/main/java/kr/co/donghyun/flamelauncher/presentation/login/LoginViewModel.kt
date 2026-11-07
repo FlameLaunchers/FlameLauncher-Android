@@ -36,6 +36,17 @@ class LoginViewModel @Inject constructor(
 
     fun isRedirectUri(url: String): Boolean = repository.isRedirectUri(url)
 
+    /**
+     * 로그인 페이지 자체가 안 뜬 경우. 예전에는 아무도 안 받아서 **흰 화면만** 남았다
+     * (이슈 #3) — 사용자가 전할 수 있는 정보가 "로그인이 안 된다" 뿐이었다.
+     */
+    fun noteWebError(detail: String) {
+        _isLoading.value = false
+        viewModelScope.launch {
+            _events.send(LoginEvent.Failure("로그인 페이지를 열지 못했습니다 — $detail"))
+        }
+    }
+
     fun login(code: String) {
         _isLoading.value = true
         _statusMessage.value = "로그인 중..."
