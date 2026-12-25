@@ -13,6 +13,9 @@ import android.view.View
 import kr.co.donghyun.flamelauncher.data.key.KeyButton
 import kr.co.donghyun.flamelauncher.data.key.KeyLayoutManager
 import kr.co.donghyun.flamelauncher.presentation.MinecraftActivity
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.PixelBox
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.PixelIcon
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.PixelKeyPainter
 import androidx.core.content.edit
 import kr.co.donghyun.flamelauncher.presentation.util.MinecraftActivityBridge
 import kotlin.math.atan2
@@ -37,6 +40,20 @@ private const val KEY_A = 65
 private const val KEY_S = 83
 private const val KEY_D = 68
 private val MOVE_KEYS = setOf(KEY_W, KEY_A, KEY_S, KEY_D)
+
+/** 방향판 한 칸 — 가운데에서 몇 칸 떨어졌는지, 눌리는 키, 그림을 돌리는 횟수(90도). */
+private class PadCell(val column: Int, val row: Int, val keys: Set<Int>, val turns: Int)
+
+private val PAD_STRAIGHT = listOf(
+    PadCell(0, -1, setOf(KEY_W), 0), PadCell(1, 0, setOf(KEY_D), 1),
+    PadCell(0, 1, setOf(KEY_S), 2), PadCell(-1, 0, setOf(KEY_A), 3),
+)
+private val PAD_CORNERS = listOf(
+    PadCell(-1, -1, setOf(KEY_W, KEY_A), 0), PadCell(1, -1, setOf(KEY_W, KEY_D), 1),
+    PadCell(1, 1, setOf(KEY_S, KEY_D), 2), PadCell(-1, 1, setOf(KEY_S, KEY_A), 3),
+)
+
+private const val FPS_TEXT_SP = 12f
 
 
 // 폰/가로화면용 게임패드 프리셋 (GLFW 코드 → x, y 비율)
@@ -134,45 +151,20 @@ class GameControllerView(context: Context) : View(context) {
     private var surfaceViewCached: View? = null
 
 
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(217, 26, 10, 20); style = Paint.Style.FILL
-    }
-    private val bgAccentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(217, 107, 0, 64); style = Paint.Style.FILL
-    }
-    private val bgPressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(255, 156, 16, 96); style = Paint.Style.FILL
-    }
-    private val bgAccentPressedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(255, 233, 30, 140); style = Paint.Style.FILL
-    }
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(178, 122, 40, 85); style = Paint.Style.STROKE; strokeWidth = 3f
-    }
-    private val borderAccentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(178, 255, 107, 181); style = Paint.Style.STROKE; strokeWidth = 3f
-    }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textAlign = Paint.Align.CENTER; isFakeBoldText = true
-    }
-    private val cornerRadius = 20f
+    private val painter = PixelKeyPainter(context)
+    private val scratch = RectF()
 
     // ──────────────────────────────────────────────────────────────────
-    // 이동(WASD) 조이스틱 — WASD 버튼 자리에 끌어서 조종하는 가상 스틱.
-    //   base(바깥 원)는 WASD 키들의 중심에 배치되고, knob(손잡이)이 손가락을 따라온다.
-    //   knob 방향을 8방위로 양자화해 W/A/S/D 키 누름으로 변환한다.
+    // 이동(WASD) 방향판 — WASD 버튼 자리에 두는 십자 버튼. 생김새와 달리 **스틱처럼 끌어서** 쓴다.
+    //   base 는 WASD 키들의 중심이고, 손가락 방향을 8방위로 양자화해 W/A/S/D 키 누름으로 변환한다.
     // ──────────────────────────────────────────────────────────────────
     private var joystickEnabled = false
     private var joystickPointerId = -1
     private val joystickBase = PointF()
     private val joystickKnob = PointF()
     private var joystickRadius = 0f
-    private var joystickKnobRadius = 0f
     private var joystickDeadZone = 0f
     private var activeMoveKeys: Set<Int> = emptySet()
-    private val joystickArrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(120, 255, 255, 255); textAlign = Paint.Align.CENTER; isFakeBoldText = true
-    }
 
     // ──────────────────────────────────────────────────────────────────
     // FPS 표시 — 화면 중앙 상단. F3 디버그 HUD 대신 가벼운 카운터.
@@ -182,15 +174,8 @@ class GameControllerView(context: Context) : View(context) {
     // ──────────────────────────────────────────────────────────────────
     private var fpsVisible = true
     private var currentFps = -1
-    private val fpsTextSizePx = resources.displayMetrics.density * 14f
     private val fpsTopMargin = resources.displayMetrics.density * 8f
-    private val fpsBgRect = RectF()
-    private val fpsBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(140, 0, 0, 0); style = Paint.Style.FILL
-    }
-    private val fpsTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE; textAlign = Paint.Align.CENTER; isFakeBoldText = true
-    }
+    private val fpsBgPaint = Paint().apply { color = Color.argb(140, 0x50, 0x50, 0x50) }
 
     private fun isTabletDevice(): Boolean =
         resources.configuration.smallestScreenWidthDp >= 600
@@ -478,7 +463,6 @@ class GameControllerView(context: Context) : View(context) {
         joystickEnabled = moveBtns.isNotEmpty()
         if (joystickEnabled) {
             joystickRadius = drawSize * 1.2f          // 기존(1.6f)보다 작게
-            joystickKnobRadius = drawSize * 0.55f
             joystickDeadZone = joystickRadius * 0.28f
 
             val cx = (moveBtns.sumOf { it.x.toDouble() } / moveBtns.size).toFloat() * w
@@ -499,40 +483,10 @@ class GameControllerView(context: Context) : View(context) {
                 // ESC 전용 모드면 ESC(256) + 키보드 토글(-6) 만 그린다(나머지 숨김).
                 if (escOnlyMode && button.glfwCode != 256 && button.glfwCode != -6) return@forEach
                 val rect = buttonRects[button.id] ?: return@forEach
-                val isPressed = pressedButtons.containsKey(button.id)
-
-                // ★ 전투 토글 버튼은 모드 상태에 따라 활성/비활성 표시
-                val isCombatToggleActive = (button.glfwCode == -7 && activity.combatMode)
-                // ★ 앉기(Shift) 토글도 상태에 따라 눌림 표시 유지
-                val isSneakActive = (button.glfwCode == 340 && sneakToggled)
-                val showPressed = isPressed || isSneakActive
-
-                val fill = when {
-                    isCombatToggleActive -> bgAccentPressedPaint   // 활성 = 진한 핑크
-                    showPressed && button.isAccent -> bgAccentPressedPaint
-                    showPressed -> bgPressedPaint
-                    button.isAccent -> bgAccentPaint
-                    else -> bgPaint
-                }
-                val border = if (button.isAccent || isCombatToggleActive) borderAccentPaint else borderPaint
-
-                canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fill)
-                canvas.drawRoundRect(rect, cornerRadius, cornerRadius, border)
-
-                // 라벨도 모드에 따라 바꾸기
-                val labelText = when {
-                    button.glfwCode == -7 -> if (activity.combatMode) "⚔️" else "🛠️"
-                    else -> button.label
-                }
-
-                val fontSize = minOf(rect.width(), rect.height()) * 0.23f
-                textPaint.textSize = fontSize
-                canvas.drawText(
-                    labelText,
-                    rect.centerX(),
-                    rect.centerY() + fontSize * 0.35f,
-                    textPaint
-                )
+                // 켜 둔 전투 모드와 앉기는 손을 떼도 눌린 모양으로 남는다.
+                val latched = (button.glfwCode == -7 && activity.combatMode) ||
+                        (button.glfwCode == 340 && sneakToggled)
+                painter.key(canvas, button, rect, pressed = latched || pressedButtons.containsKey(button.id))
             }
 
             // 이동 조이스틱 (메뉴 모드가 아닐 때만)
@@ -546,63 +500,51 @@ class GameControllerView(context: Context) : View(context) {
         if (fpsVisible) drawFps(canvas)
     }
 
-    /** 좌측 ☰ 인게임 메뉴 버튼 그리기. */
+    /** 인게임 메뉴 버튼 그리기. */
     private fun drawToggleButton(canvas: Canvas) {
-        canvas.drawRoundRect(toggleRect, cornerRadius, cornerRadius, bgPaint)
-        canvas.drawRoundRect(toggleRect, cornerRadius, cornerRadius, borderPaint)
-
-        val fontSize = minOf(toggleRect.width(), toggleRect.height()) * 0.23f
-        textPaint.textSize = fontSize
-        canvas.drawText(
-            "⚙️",
-            toggleRect.centerX(),
-            toggleRect.centerY() + fontSize * 0.35f,
-            textPaint
-        )
+        painter.box(canvas, PixelBox.Key, toggleRect)
+        painter.icon(canvas, PixelIcon.Gear, toggleRect.centerX(), toggleRect.centerY(), toggleRect.width() * 0.5f)
     }
 
-    /** 이동 조이스틱(베이스 + 방향 화살표 + 손잡이) 그리기. */
+    /** 방향판 그리기. 잡는 범위는 [isInJoystick] 의 원 그대로이고 생김새만 십자 버튼이다. */
     private fun drawJoystick(canvas: Canvas) {
-        // 베이스 원
-        canvas.drawCircle(joystickBase.x, joystickBase.y, joystickRadius, bgPaint)
-        canvas.drawCircle(joystickBase.x, joystickBase.y, joystickRadius, borderPaint)
+        val cell = joystickRadius * 2f / 3f
+        PAD_STRAIGHT.forEach { drawPadCell(canvas, it, PixelIcon.Jump, cell) }
+        // 대각선은 움직이는 동안에만 — 늘 띄우면 화면을 너무 가린다.
+        // 방향이 잡히면 눌린 칸이 곧 표시라 손잡이는 겹치지 않는다(화살표를 가린다).
+        if (activeMoveKeys.isNotEmpty()) {
+            PAD_CORNERS.forEach { drawPadCell(canvas, it, PixelIcon.Diagonal, cell) }
+        } else {
+            val half = cell * 0.3f
+            scratch.set(joystickKnob.x - half, joystickKnob.y - half, joystickKnob.x + half, joystickKnob.y + half)
+            painter.box(canvas, PixelBox.key(pressed = joystickPointerId != -1, accent = false), scratch)
+        }
+    }
 
-        // 방향 화살표(연하게)
-        val arrowSize = joystickRadius * 0.24f
-        joystickArrowPaint.textSize = arrowSize
-        val r = joystickRadius * 0.72f
-        canvas.drawText("▲", joystickBase.x, joystickBase.y - r + arrowSize * 0.35f, joystickArrowPaint)
-        canvas.drawText("▼", joystickBase.x, joystickBase.y + r + arrowSize * 0.35f, joystickArrowPaint)
-        canvas.drawText("◀", joystickBase.x - r, joystickBase.y + arrowSize * 0.35f, joystickArrowPaint)
-        canvas.drawText("▶", joystickBase.x + r, joystickBase.y + arrowSize * 0.35f, joystickArrowPaint)
-
-        // 손잡이 — 잡고 있으면 진한 핑크, 아니면 기본 강조색
-        val active = joystickPointerId != -1
-        canvas.drawCircle(joystickKnob.x, joystickKnob.y, joystickKnobRadius,
-            if (active) bgPressedPaint else bgAccentPaint)
-        canvas.drawCircle(joystickKnob.x, joystickKnob.y, joystickKnobRadius, borderAccentPaint)
+    private fun drawPadCell(canvas: Canvas, spot: PadCell, icon: PixelIcon, cell: Float) {
+        val cx = joystickBase.x + spot.column * cell
+        val cy = joystickBase.y + spot.row * cell
+        val half = cell / 2f - resources.displayMetrics.density
+        scratch.set(cx - half, cy - half, cx + half, cy + half)
+        painter.box(canvas, PixelBox.key(pressed = activeMoveKeys == spot.keys, accent = false), scratch)
+        painter.icon(canvas, icon, cx, cy, cell * 0.5f, spot.turns)
     }
 
     /** 중앙 상단 FPS 표시 — 값에 따라 색이 바뀐다(드랍 시 빨강). */
     private fun drawFps(canvas: Canvas) {
         val text = if (currentFps < 0) "-- FPS" else "$currentFps FPS"
-        fpsTextPaint.color = when {
+        val color = when {
             currentFps < 0 -> Color.argb(255, 200, 200, 200)
             currentFps >= 50 -> Color.argb(255, 120, 255, 140)   // 원활
             currentFps >= 30 -> Color.argb(255, 255, 210, 90)    // 주의
             else -> Color.argb(255, 255, 90, 90)                 // 드랍
         }
-        fpsTextPaint.textSize = fpsTextSizePx
-        val tw = fpsTextPaint.measureText(text)
-        val padH = fpsTextSizePx * 0.6f
-        val padV = fpsTextSizePx * 0.35f
+        val density = resources.displayMetrics.density
         val cx = width / 2f
-        val boxW = tw + padH * 2f
-        val boxH = fpsTextSizePx + padV * 2f
-        val left = cx - boxW / 2f
-        fpsBgRect.set(left, fpsTopMargin, left + boxW, fpsTopMargin + boxH)
-        canvas.drawRoundRect(fpsBgRect, cornerRadius * 0.6f, cornerRadius * 0.6f, fpsBgPaint)
-        canvas.drawText(text, cx, fpsTopMargin + padV + fpsTextSizePx * 0.82f, fpsTextPaint)
+        val halfW = painter.textWidth(text, FPS_TEXT_SP) / 2f + 6 * density
+        val boxH = (FPS_TEXT_SP + 8) * density
+        canvas.drawRect(cx - halfW, fpsTopMargin, cx + halfW, fpsTopMargin + boxH, fpsBgPaint)
+        painter.text(canvas, text, cx, fpsTopMargin + boxH / 2f, FPS_TEXT_SP, color = color)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

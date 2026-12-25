@@ -1,31 +1,20 @@
 package kr.co.donghyun.flamelauncher.presentation.ui.components
 
-import kr.co.donghyun.flamelauncher.R
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgBorder
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgItem
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgSurface
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.Flame
+import kr.co.donghyun.flamelauncher.R
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.*
 import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextMain
 import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextSub
-import kr.co.donghyun.flamelauncher.presentation.util.window.isCompact
 
 /**
  * 기기 비호환으로 자동 비활성화된 모드를 알리는 오버레이.
@@ -42,66 +31,38 @@ import kr.co.donghyun.flamelauncher.presentation.util.window.isCompact
 fun DisabledModsOverlay(
     disabled: List<DisabledModInfo>,
     onClose: () -> Unit,
+) = PixelDialog(
+    title = stringResource(R.string.disabled_mods_label),
+    onDismiss = onClose,
+    icon = PixelIcon.Warning,
+    maxWidth = 560.dp,
+    buttons = { PixelButton(stringResource(R.string.confirm_button), onClose, Modifier.weight(1f)) },
 ) {
-    val context = LocalContext.current
-    val compact = isCompact()
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(if (compact) 0.94f else 0.86f)
-                .fillMaxHeight(0.7f)
-                .background(BgSurface, RoundedCornerShape(16.dp))
-                .border(1.dp, BgBorder, RoundedCornerShape(16.dp))
-                .padding(if (compact) 14.dp else 20.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)
-        ) {
-            // 헤더
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    context.getString(R.string.disabled_mods_label),
-                    color = TextMain, fontSize = if (compact) 13.sp else 16.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = onClose) { Text(context.getString(R.string.confirm_button), color = Flame, fontSize = if (compact) 11.sp else 13.sp) }
+    Text(
+        // 문자열 리소스는 끝의 공백이 잘린다 — 이어 붙일 때 띄어 준다.
+        listOf(
+            stringResource(R.string.auto_disabled_incompatible_mods, disabled.size),
+            stringResource(R.string.desktop_only_native_not_android_note),
+            stringResource(R.string.game_runs_excluding_these_mods),
+        ).joinToString(" "),
+        color = TextMain, fontSize = 12.sp, lineHeight = 18.sp,
+    )
+    Column(
+        Modifier.fillMaxWidth().pixelBox(PixelBox.Slot).padding(12.dp),
+        Arrangement.spacedBy(10.dp),
+    ) {
+        disabled.forEach { mod ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(mod.displayName, color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(mod.reason, color = TextSub, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-
-            Text(
-                context.getString(R.string.auto_disabled_incompatible_mods, disabled.size) +
-                        context.getString(R.string.desktop_only_native_not_android_note) +
-                        context.getString(R.string.game_runs_excluding_these_mods),
-                color = TextSub, fontSize = if (compact) 10.sp else 12.sp, lineHeight = if (compact) 14.sp else 17.sp
-            )
-
-            // 목록(스크롤)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(BgItem)
-                    .border(1.dp, BgBorder, RoundedCornerShape(10.dp))
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 8.dp else 10.dp),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp)
-            ) {
-                disabled.forEach { mod ->
-                    Column {
-                        Text(mod.displayName, color = TextMain, fontSize = if (compact) 11.sp else 13.sp, fontWeight = FontWeight.Bold,
-                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Text(mod.reason, color = TextSub, fontSize = if (compact) 9.sp else 11.sp,
-                            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
-                }
-            }
-
-            Text(
-                context.getString(R.string.disabled_mods_not_deleted_note) +
-                        context.getString(R.string.revert_via_file_manager_hint),
-                color = TextSub, fontSize = if (compact) 9.sp else 10.sp, lineHeight = if (compact) 12.sp else 14.sp
-            )
         }
     }
+    Text(
+        stringResource(R.string.disabled_mods_not_deleted_note) + " " + stringResource(R.string.revert_via_file_manager_hint),
+        color = TextSub, fontSize = 10.sp,
+    )
 }
 
 /**

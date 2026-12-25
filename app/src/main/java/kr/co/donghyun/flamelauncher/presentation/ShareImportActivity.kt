@@ -8,21 +8,18 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
@@ -31,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kr.co.donghyun.flamelauncher.data.instance.InstanceManager
 import kr.co.donghyun.flamelauncher.presentation.base.BaseActivity
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.*
 import kr.co.donghyun.flamelauncher.presentation.ui.theme.*
 import kr.co.donghyun.flamelauncher.presentation.util.maps.MapImporter
 import kr.co.donghyun.flamelauncher.presentation.util.mods.ModImporter
@@ -237,169 +235,82 @@ class ShareImportActivity : BaseActivity() {
         var type by remember { mutableStateOf(files.firstOrNull()?.detected ?: ImportType.WORLD) }
         var selectedInstance by remember { mutableStateOf<String?>(null) }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(BgDark)
-                .padding(20.dp),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(Modifier.fillMaxSize().pixelBackground().safeDrawingPadding().padding(16.dp), Alignment.Center) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(BgSurface)
-                    .border(1.dp, BgBorder, RoundedCornerShape(16.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                Modifier.widthIn(max = 620.dp).fillMaxWidth().pixelBox(PixelBox.Panel).padding(18.dp),
+                Arrangement.spacedBy(12.dp),
             ) {
-                Text(getString(R.string.add_to_instance), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-
-                // 파일 목록
-                Text(getString(R.string.file_count_suffix, files.size), color = TextSecondary, fontSize = 12.sp)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    files.take(5).forEach {
-                        Text("• ${it.name}", color = TextSecondary, fontSize = 11.sp, maxLines = 1)
-                    }
-                    if (files.size > 5)
-                        Text(getString(R.string.more_files_suffix, files.size - 5), color = TextSecondary, fontSize = 11.sp)
-                }
-
-                // 종류
-                Text(getString(R.string.type_label), color = TextSecondary, fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TypeChip(getString(R.string.mod_jar_label), type == ImportType.MOD, Modifier.weight(1f)) {
-                        type = ImportType.MOD
-                        // 모드로 바꿨는데 선택된 인스턴스에 로더가 없으면 선택 해제
-                        val ld = instances.find { it.id == selectedInstance }?.loaderType
-                        if (ld == null) selectedInstance = null
-                    }
-                    TypeChip(getString(R.string.world_zip_label), type == ImportType.WORLD, Modifier.weight(1f)) {
-                        type = ImportType.WORLD
-                    }
-                }
-
-                // 인스턴스
-                Text(getString(R.string.instance_label), color = TextSecondary, fontSize = 12.sp)
-                if (instances.isEmpty()) {
-                    Text(getString(R.string.no_instances), color = Color(0xFFFF6B6B), fontSize = 12.sp)
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 240.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        items(instances, key = { it.id }) { inst ->
-                            // 모드는 로더가 있는 인스턴스에만 넣을 수 있음
-                            val needsLoader = type == ImportType.MOD && inst.loaderType == null
-                            val enabled = !needsLoader
-                            val sel = selectedInstance == inst.id
-                            InstanceRow(
-                                label = inst.label,
-                                loaderType = inst.loaderType,
-                                selected = sel,
-                                enabled = enabled,
-                            ) { if (enabled) selectedInstance = inst.id }
+                Text(
+                    stringResource(R.string.add_to_instance), color = Flame,
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, shadow = true,
+                )
+                // 가로 화면은 세로가 짧다. 버튼은 늘 보이고 가운데만 스크롤한다.
+                LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item {
+                        Column(
+                            Modifier.fillMaxWidth().pixelBox(PixelBox.Slot).padding(12.dp),
+                            Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(stringResource(R.string.file_count_suffix, files.size), color = TextMain, fontSize = 12.sp)
+                            files.take(5).forEach {
+                                Text(it.name, color = TextSub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (files.size > 5) {
+                                Text(stringResource(R.string.more_files_suffix, files.size - 5), color = TextSub, fontSize = 11.sp)
+                            }
                         }
                     }
+                    item { PixelSectionTitle(stringResource(R.string.type_label), Modifier.padding(top = 6.dp)) }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PixelChip(stringResource(R.string.mod_jar_label), type == ImportType.MOD, {
+                                type = ImportType.MOD
+                                // 모드로 바꿨는데 선택된 인스턴스에 로더가 없으면 선택 해제
+                                if (instances.find { it.id == selectedInstance }?.loaderType == null) selectedInstance = null
+                            }, Modifier.weight(1f), icon = PixelIcon.Puzzle)
+                            PixelChip(stringResource(R.string.world_zip_label), type == ImportType.WORLD, {
+                                type = ImportType.WORLD
+                            }, Modifier.weight(1f), icon = PixelIcon.Map)
+                        }
+                    }
+                    item { PixelSectionTitle(stringResource(R.string.instance_label), Modifier.padding(top = 6.dp)) }
+                    if (instances.isEmpty()) {
+                        item { Text(stringResource(R.string.no_instances), color = Red, fontSize = 12.sp) }
+                    }
+                    items(instances, key = { it.id }) { inst ->
+                        // 모드는 로더가 있는 인스턴스에만 넣을 수 있음
+                        InstanceRow(
+                            inst,
+                            selected = selectedInstance == inst.id,
+                            enabled = type != ImportType.MOD || inst.loaderType != null,
+                        ) { selectedInstance = inst.id }
+                    }
                 }
 
-                // 버튼
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
-                ) {
-                    TextButton(onClick = onCancel) { Text(getString(R.string.cancel_button), color = TextSecondary) }
-                    Button(
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PixelButton(stringResource(R.string.cancel_button), onCancel, Modifier.weight(1f), role = PixelRole.Stone)
+                    PixelButton(
+                        stringResource(R.string.add_button_plain),
                         onClick = { selectedInstance?.let { onConfirm(it, type) } },
+                        modifier = Modifier.weight(1f),
                         enabled = selectedInstance != null && !importing,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = FlamePrimary,
-                            disabledContainerColor = BgBorder
-                        ),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(getString(R.string.add_button_plain), color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            // 진행 오버레이
-            if (importing) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xCC000000)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            color = FlamePrimary, strokeWidth = 3.dp,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(Modifier.width(16.dp))
-                        Text(statusMsg, color = TextPrimary, fontSize = 14.sp)
-                    }
+                    )
                 }
             }
         }
+        if (importing) PixelProgressDialog(statusMsg)
     }
 
     @Composable
-    private fun TypeChip(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-        Box(
-            modifier = modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (selected) Color(0xFF2D0A20) else BgDark)
-                .border(
-                    if (selected) 1.5.dp else 1.dp,
-                    if (selected) FlamePrimary else BgBorder,
-                    RoundedCornerShape(10.dp)
-                )
-                .clickable(onClick = onClick)
-                .padding(vertical = 10.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                label,
-                color = if (selected) Color.White else TextSecondary,
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            )
-        }
-    }
-
-    @Composable
-    private fun InstanceRow(
-        label: String,
-        loaderType: String?,
-        selected: Boolean,
-        enabled: Boolean,
-        onClick: () -> Unit,
+    private fun InstanceRow(inst: InstancePick, selected: Boolean, enabled: Boolean, onClick: () -> Unit) = PixelRowBody(
+        icon = PixelIcon.Block,
+        title = inst.label,
+        subtitle = null,
+        modifier = Modifier
+            .alpha(if (enabled) 1f else 0.4f)
+            .pixelBox(PixelBox.row(selected))
+            .selectable(selected, enabled, Role.RadioButton, onClick = onClick),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(if (enabled) 1f else 0.4f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (selected) Color(0xFF2D0A20) else BgDark)
-                .border(
-                    if (selected) 1.5.dp else 1.dp,
-                    if (selected) FlamePrimary else BgBorder,
-                    RoundedCornerShape(8.dp)
-                )
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                label, color = TextPrimary, fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            )
-            Text(
-                loaderType?.replaceFirstChar { it.uppercase() } ?: "vanilla",
-                color = TextSecondary, fontSize = 10.sp
-            )
-        }
+        Text(inst.loaderType?.replaceFirstChar { it.uppercase() } ?: "vanilla", color = TextSub, fontSize = 10.sp)
     }
 }

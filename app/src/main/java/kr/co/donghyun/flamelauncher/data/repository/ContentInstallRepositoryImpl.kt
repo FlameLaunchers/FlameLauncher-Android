@@ -1539,7 +1539,7 @@ class ContentInstallRepositoryImpl @Inject constructor(
                 }
                 if (!fr.success) {
                     Log.e("FLAME_LAUNCHER", "❌ Fabric 설치 실패: ${fr.error}")
-                    _statusMessage.value = "❌ " + context.getString(R.string.status_loader_install_failed, "Fabric", fr.error)
+                    _statusMessage.value = context.getString(R.string.status_loader_install_failed, "Fabric", fr.error)
                     _progress.value = DownloadProgress(phase = DownloadPhase.ERROR, error = fr.error)
                     return
                 }
@@ -1577,7 +1577,7 @@ class ContentInstallRepositoryImpl @Inject constructor(
                 }
                 if (!qr.success) {
                     Log.e("FLAME_LAUNCHER", "❌ Quilt 설치 실패: ${qr.error}")
-                    _statusMessage.value = "❌ " + context.getString(R.string.status_loader_install_failed, "Quilt", qr.error)
+                    _statusMessage.value = context.getString(R.string.status_loader_install_failed, "Quilt", qr.error)
                     _progress.value = DownloadProgress(phase = DownloadPhase.ERROR, error = qr.error)
                     return
                 }
@@ -1617,7 +1617,7 @@ class ContentInstallRepositoryImpl @Inject constructor(
                 }
                 if (!fr.success) {
                     Log.e("FLAME_LAUNCHER", "❌ $label 설치 실패: ${fr.error}")
-                    _statusMessage.value = "❌ " + context.getString(R.string.status_loader_install_failed, label, fr.error)
+                    _statusMessage.value = context.getString(R.string.status_loader_install_failed, label, fr.error)
                     _progress.value = DownloadProgress(phase = DownloadPhase.ERROR, error = fr.error)
                     return
                 }

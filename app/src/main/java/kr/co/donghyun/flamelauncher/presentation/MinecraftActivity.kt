@@ -491,7 +491,6 @@ class MinecraftActivity : org.libsdl.app.SDLActivity() {
                         MinecraftBootOverlay(
                             modCount = bootModCount,
                             maxDelayMinutes = bootMaxDelayMin,
-                            onClose = { dismissBootOverlay("user-close") },
                         )
                     }
 

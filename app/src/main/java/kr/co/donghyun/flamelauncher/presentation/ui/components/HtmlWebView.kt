@@ -4,15 +4,16 @@ import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.Flame
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextMain
+import kr.co.donghyun.flamelauncher.R
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.PixelFont
 
 /**
  * HTML(모드/모드팩 설명, 릴리스 노트 등)을 이미지까지 포함해 실제로 렌더링하는 뷰어.
@@ -27,8 +28,6 @@ import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextMain
  *
  * @param html      body 안에 들어갈 HTML 조각(또는 완전한 HTML). 이미지 태그 포함 가능.
  * @param baseUrl   상대 경로 이미지/링크 해석용 기준 URL(대부분 절대경로라 없어도 무방).
- * @param textColor 본문 글자색(다크 테마 기본값).
- * @param linkColor 링크/포인트 색.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -36,10 +35,10 @@ fun HtmlWebView(
     html: String,
     modifier: Modifier = Modifier,
     baseUrl: String? = "https://www.curseforge.com/",
-    textColor: Color = TextMain,
-    linkColor: Color = Flame,
 ) {
-    val document = wrapHtmlDocument(html, textColor.toArgb(), linkColor.toArgb())
+    val density = LocalDensity.current.density
+    // 글꼴 한 칸이 화면 픽셀의 정수배가 되는 크기(CSS px = dp).
+    val document = remember(html, density) { wrapHtmlDocument(html, PixelFont.face(12f, false, density).px / density) }
 
     AndroidView(
         modifier = modifier,
@@ -71,6 +70,20 @@ fun HtmlWebView(
 
                 // 문서 내 링크는 앱이 아니라 외부 브라우저로 연다.
                 webViewClient = object : WebViewClient() {
+                    // 웹 보기는 앱 글꼴을 모른다. https 페이지라 file:// 도 막혀서, 가짜 주소로 건네준다.
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                        val font = when (request.url.toString()) {
+                            FONT_REGULAR -> R.font.galmuri11
+                            FONT_BOLD -> R.font.galmuri11_bold
+                            else -> return null
+                        }
+                        return WebResourceResponse(
+                            "font/ttf", null, 200, "OK",
+                            mapOf("Access-Control-Allow-Origin" to "*"),
+                            view.resources.openRawResource(font),
+                        )
+                    }
+
                     override fun shouldOverrideUrlLoading(
                         view: WebView,
                         request: WebResourceRequest,
@@ -99,46 +112,44 @@ fun HtmlWebView(
     )
 }
 
-/** body 조각을 다크 테마 CSS 로 감싼 완전한 HTML 문서로 만든다. */
-private fun wrapHtmlDocument(body: String, textArgb: Int, linkArgb: Int): String {
-    val text = hex(textArgb)
-    val link = hex(linkArgb)
-    return """
-        <!DOCTYPE html>
-        <html>
-        <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-        <style>
-          html,body{margin:0;padding:0;background:transparent;}
-          body{
-            color:$text;
-            font-family:-apple-system,Roboto,'Noto Sans KR',sans-serif;
-            font-size:14px;line-height:1.65;
-            word-wrap:break-word;overflow-wrap:break-word;
-          }
-          img{max-width:100%!important;height:auto;border-radius:6px;margin:6px 0;}
-          a{color:$link;text-decoration:none;}
-          h1,h2,h3,h4,h5,h6{color:$text;line-height:1.3;margin:14px 0 8px;}
-          h1{font-size:20px;} h2{font-size:18px;} h3{font-size:16px;}
-          p{margin:8px 0;}
-          ul,ol{padding-left:22px;margin:8px 0;}
-          code{background:#ffffff1a;border-radius:4px;padding:1px 5px;
-               font-family:monospace;font-size:13px;}
-          pre{background:#ffffff14;border-radius:8px;padding:12px;overflow-x:auto;}
-          pre code{background:transparent;padding:0;}
-          blockquote{border-left:3px solid $link;margin:8px 0;padding:2px 0 2px 12px;
-                     color:#ffffffb0;}
-          hr{border:none;border-top:1px solid #ffffff2a;margin:14px 0;}
-          table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%;}
-          th,td{border:1px solid #ffffff2a;padding:5px 9px;}
-          iframe,video{max-width:100%;}
-        </style>
-        </head>
-        <body>$body</body>
-        </html>
-    """.trimIndent()
-}
+private const val FONT_REGULAR = "https://fonts.flamelauncher.invalid/galmuri11.ttf"
+private const val FONT_BOLD = "https://fonts.flamelauncher.invalid/galmuri11-bold.ttf"
 
-/** ARGB int → CSS #rrggbb (알파는 무시). */
-private fun hex(argb: Int): String = String.format("#%06X", 0xFFFFFF and argb)
+/** body 조각을 픽셀 테마 CSS 로 감싼 완전한 HTML 문서로 만든다. 색은 iOS 의 ReleaseNotes.page 와 같다. */
+private fun wrapHtmlDocument(body: String, size: Float): String = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <style>
+      @font-face{font-family:'Galmuri';font-weight:400;src:url('$FONT_REGULAR');}
+      @font-face{font-family:'Galmuri';font-weight:700;src:url('$FONT_BOLD');}
+      html,body{margin:0;padding:0;background:transparent;}
+      body{
+        color:#D6D6D6;
+        font:${size}px/1.75 'Galmuri',sans-serif;
+        word-wrap:break-word;overflow-wrap:break-word;
+      }
+      img{max-width:100%!important;height:auto;margin:6px 0;}
+      a{color:#8FB4FF;text-decoration:none;}
+      strong{color:#FFFFFF;}
+      h1,h2,h3,h4,h5,h6{color:#55FFFF;font-size:${size}px;line-height:1.4;margin:1.5em 0 .6em;text-shadow:1px 1px 0 #3F3F3F;}
+      h1,h2{color:#FFFF55;border-bottom:2px solid #5C5C5C;padding-bottom:.4em;}
+      h1{color:#FFFFFF;font-size:${size * 2}px;}
+      p{margin:8px 0;}
+      ul,ol{padding-left:22px;margin:8px 0;}
+      code{background:#000000;color:#FFFFA0;padding:.16em .4em;font-family:'Galmuri',monospace;font-size:${size}px;}
+      pre{background:rgba(0,0,0,.6);border:2px solid #5C5C5C;padding:12px;overflow-x:auto;}
+      pre code{background:transparent;color:#D6D6D6;padding:0;}
+      blockquote{border-left:4px solid #458E2C;margin:8px 0;padding:2px 0 2px 12px;color:#B4B4B4;}
+      hr{border:none;border-top:2px solid #5C5C5C;margin:1.6em 0;}
+      table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%;}
+      th,td{border:1px solid #5C5C5C;padding:5px 9px;}
+      th{background:#000000;color:#FFFFFF;}
+      iframe,video{max-width:100%;}
+    </style>
+    </head>
+    <body>$body</body>
+    </html>
+""".trimIndent()

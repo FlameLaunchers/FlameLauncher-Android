@@ -11,7 +11,6 @@ enum class Renderer(
     val libglName: String,
     val libglString: String,
     val libglEs: String,
-    val emoji: String,
     /** 외부 APK 플러그인이 .so 를 제공하는 렌더러인지(MobileGlues). 내부 번들 렌더러는 false. */
     val extraEnv: Map<String, String> = emptyMap()
 ) {
@@ -23,7 +22,6 @@ enum class Renderer(
         libglName = "libOSMesa.so",
         libglString = "VulkanGL",
         libglEs = "3",
-        emoji = "🌋",
         extraEnv = mapOf(
             "force_glsl_extensions_warn" to "true",
             "allow_higher_compat_version" to "true",
@@ -54,7 +52,6 @@ enum class Renderer(
         libglName = "libgl4es_114.so",
         libglString = "GL4ES wrapper",
         libglEs = "2",
-        emoji = "🕹️",
         extraEnv = mapOf(
             // pre-1.13 안정화용 GL4ES 플래그 (PojavLauncher 권장값 기반)
             "LIBGL_ES" to "2",                 // GLES 2.0 백엔드
@@ -89,7 +86,6 @@ enum class Renderer(
         libglName = "libmobileglues.so",
         libglString = "MobileGlues",
         libglEs = "3",
-        emoji = "🚀",
         extraEnv = mapOf(
             // EGL 도 MobileGlues 가 직접 제공 (PojavLauncher/FCL 동일)
             "LIBGL_EGL" to "libmobileglues.so",
@@ -115,7 +111,6 @@ enum class Renderer(
         libglName = "libng_gl4es.so",
         libglString = "Krypton Wrapper",
         libglEs = "3",
-        emoji = "⚛️",
         // 내부 번들이므로 isPlugin=false (GL4ES/Zink 와 동일하게 취급)
         extraEnv = mapOf(
             // ZL2 NGGL4ESRenderer.getRendererEnv() 와 동일

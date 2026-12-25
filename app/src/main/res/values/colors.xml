@@ -5,11 +5,9 @@
      한쪽만 바꾸면 앱이 뜨는 찰나에 다른 색이 비친다.
 -->
 <resources>
-    <color name="bg_dark">#FF05080F</color>      <!-- 가장 어두운 배경 (푸른 검정) -->
-    <color name="bg_surface">#FF0B1422</color>   <!-- 카드 / 서피스 -->
-    <color name="flame_primary">#FF2E9BFF</color><!-- 메인 플레임 (핫 블루) -->
-    <color name="flame_accent">#FF22E0FF</color> <!-- 액센트 (시안 — 불꽃 심지) -->
-    <color name="text_main">#FFE8F2FF</color>    <!-- 기본 텍스트 (쿨 화이트) -->
+    <color name="bg_dark">#FF15100C</color>      <!-- 화면이 그려지기 전 바탕 (어두운 흙) -->
+    <color name="bg_surface">#FF1E1E1E</color>   <!-- 시스템 화면(브라우저 탭)의 막대 -->
+    <color name="text_main">#FFFFFFFF</color>    <!-- 기본 텍스트 -->
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

@@ -10,12 +10,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -24,12 +22,11 @@ import kotlinx.coroutines.launch
 import kr.co.donghyun.flamelauncher.data.mods.ContentItem
 import kr.co.donghyun.flamelauncher.presentation.base.BaseActivity
 import kr.co.donghyun.flamelauncher.presentation.contentbrowser.ContentBrowserViewModel
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.PixelAlert
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.PixelButton
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.PixelIcon
 import kr.co.donghyun.flamelauncher.presentation.ui.screen.ContentPackBrowserScreen
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgSurface
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.Flame
 import kr.co.donghyun.flamelauncher.presentation.ui.theme.FlameLauncherTheme
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextMain
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextSub
 
 /**
  * 컨텐츠(모드팩/모드/텍스처팩/쉐이더팩) 브라우저 액티비티.
@@ -188,17 +185,14 @@ class ContentPackBrowserActivity : BaseActivity() {
                 // 설치 불가 에러 다이얼로그 — 선택한 인스턴스에 맞는 콘텐츠 버전이 없을 때 등
                 val errorDialogMessage by viewModel.errorDialogMessage.collectAsState()
                 errorDialogMessage?.let { msg ->
-                    AlertDialog(
-                        onDismissRequest = { viewModel.dismissErrorDialog() },
-                        containerColor = BgSurface,
-                        title = { Text(getString(R.string.cannot_install_title), color = TextMain) },
-                        text = { Text(msg, color = TextSub) },
-                        confirmButton = {
-                            TextButton(onClick = { viewModel.dismissErrorDialog() }) {
-                                Text(getString(R.string.confirm_button), color = Flame)
-                            }
-                        }
-                    )
+                    PixelAlert(
+                        title = getString(R.string.cannot_install_title),
+                        message = msg,
+                        onDismiss = { viewModel.dismissErrorDialog() },
+                        icon = PixelIcon.Warning,
+                    ) {
+                        PixelButton(getString(R.string.confirm_button), { viewModel.dismissErrorDialog() }, Modifier.weight(1f))
+                    }
                 }
             }
         }

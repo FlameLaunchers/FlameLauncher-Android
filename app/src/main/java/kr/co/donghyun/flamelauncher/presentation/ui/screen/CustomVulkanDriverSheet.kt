@@ -1,59 +1,35 @@
 package kr.co.donghyun.flamelauncher.presentation.ui.screen
 
-import kr.co.donghyun.flamelauncher.R
-import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kr.co.donghyun.flamelauncher.R
 import kr.co.donghyun.flamelauncher.data.renderer.CustomVulkanDriverManager
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgBorder
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgDark
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgSurface
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.Flame
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextPrimary
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextSecondary
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.*
+import kr.co.donghyun.flamelauncher.presentation.ui.theme.Red
+import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextSub
 
 /**
- * 커스텀 Vulkan 드라이버(Turnip 등) 가져오기/선택/삭제 바텀시트.
+ * 커스텀 Vulkan 드라이버(Turnip 등) 가져오기/선택/삭제 대화상자.
  *
  * ⚠️ 드라이버 파일 자체는 여기서 제공하지 않는다 — 신뢰할 수 있는 출처(Mesa 공식,
  * K11MCH1/AdrenoToolsDrivers 등)에서 사용자가 직접 zip 을 받아와야 한다. 이 화면은
  * "가져오기 → 목록 → 활성 선택"만 담당한다. 잘못된/기기와 안 맞는 드라이버를 선택하면
  * 게임이 크래시할 수 있고, 그 경우 여기서 다시 "시스템 기본"으로 되돌리면 된다.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomVulkanDriverSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -80,101 +56,53 @@ fun CustomVulkanDriverSheet(onDismiss: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = BgSurface,
+    PixelDialog(
+        title = stringResource(R.string.custom_vulkan_driver_title),
+        onDismiss = onDismiss,
+        maxWidth = 520.dp,
+        buttons = {
+            PixelButton(stringResource(R.string.close_button), onDismiss, Modifier.weight(1f), role = PixelRole.Stone)
+            PixelButton(
+                onClick = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                modifier = Modifier.weight(1f),
+                enabled = !importing,
+            ) {
+                if (importing) PixelSpinner(size = 18.dp)
+                else PixelLabel(stringResource(R.string.import_driver_zip), PixelIcon.Download, maxLines = 1, fit = true)
+            }
+        },
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Text(
-                stringResource(R.string.custom_vulkan_driver_title),
-                color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            Text(
-                stringResource(R.string.custom_vulkan_driver_desc),
-                color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp,
-                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
-            )
+        Text(stringResource(R.string.custom_vulkan_driver_desc), color = TextSub, fontSize = 11.sp)
 
-            // 시스템 기본(커스텀 드라이버 안 씀)
-            DriverRow(
-                title = stringResource(R.string.system_default_driver),
-                subtitle = stringResource(R.string.system_default_driver_desc),
-                selected = activeId == null,
+        // 시스템 기본(커스텀 드라이버 안 씀)
+        PixelOption(
+            title = stringResource(R.string.system_default_driver),
+            subtitle = stringResource(R.string.system_default_driver_desc),
+            selected = activeId == null,
+            onClick = {
+                CustomVulkanDriverManager.setActiveDriverId(context, null)
+                activeId = null
+            },
+        )
+
+        drivers.forEach { driver ->
+            PixelOption(
+                title = driver.displayName,
+                subtitle = driver.libraryName,
+                selected = activeId == driver.id,
                 onClick = {
-                    CustomVulkanDriverManager.setActiveDriverId(context, null)
-                    activeId = null
+                    CustomVulkanDriverManager.setActiveDriverId(context, driver.id)
+                    activeId = driver.id
                 },
-                onDelete = null,
-            )
-
-            drivers.forEach { driver ->
-                Spacer(Modifier.height(8.dp))
-                DriverRow(
-                    title = driver.displayName,
-                    subtitle = driver.libraryName,
-                    selected = activeId == driver.id,
-                    onClick = {
-                        CustomVulkanDriverManager.setActiveDriverId(context, driver.id)
-                        activeId = driver.id
-                    },
-                    onDelete = {
-                        CustomVulkanDriverManager.deleteDriver(context, driver.id)
-                        drivers = CustomVulkanDriverManager.listDrivers(context)
-                        if (activeId == driver.id) activeId = null
-                    },
-                )
-            }
-
-            errorMsg?.let {
-                Spacer(Modifier.height(10.dp))
-                Text(it, color = Flame, fontSize = 12.sp)
-            }
-
-            Spacer(Modifier.height(16.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                if (importing) {
-                    CircularProgressIndicator(color = Flame, modifier = Modifier.height(24.dp))
-                } else {
-                    TextButton(onClick = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }) {
-                        Text(stringResource(R.string.import_driver_zip), color = Flame, fontWeight = FontWeight.Bold)
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.close_button), color = TextSecondary)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-}
-
-@Composable
-private fun DriverRow(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onDelete: (() -> Unit)?,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (selected) Flame.copy(alpha = 0.12f) else BgDark, RoundedCornerShape(10.dp))
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) Flame else BgBorder, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = TextSecondary, fontSize = 11.sp)
-        }
-        if (onDelete != null) {
-            TextButton(onClick = onDelete) {
-                Text(stringResource(R.string.delete_button), color = Color(0xFFE5484D))
+            ) {
+                PixelIconButton(PixelIcon.Trash, stringResource(R.string.delete_button), onClick = {
+                    CustomVulkanDriverManager.deleteDriver(context, driver.id)
+                    drivers = CustomVulkanDriverManager.listDrivers(context)
+                    if (activeId == driver.id) activeId = null
+                })
             }
         }
+
+        errorMsg?.let { Text(it, color = Red, fontSize = 12.sp) }
     }
 }

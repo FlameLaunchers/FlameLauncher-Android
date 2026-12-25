@@ -1,7 +1,5 @@
 package kr.co.donghyun.flamelauncher.presentation.ui.components
 
-import kr.co.donghyun.flamelauncher.R
-import androidx.compose.ui.platform.LocalContext
 import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -10,32 +8,24 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+import kr.co.donghyun.flamelauncher.R
 import kr.co.donghyun.flamelauncher.presentation.MinecraftActivity
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgBorder
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgItem
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.BgSurface
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.Flame
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.Green
-import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextMain
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.*
 import kr.co.donghyun.flamelauncher.presentation.ui.theme.TextSub
 import kr.co.donghyun.flamelauncher.presentation.util.window.isCompact
 
@@ -68,7 +58,6 @@ fun InGameMenuOverlay(
     onToggleController: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val context = LocalContext.current
     // 메뉴 안에서 Terracotta 다이얼로그를 띄울지
     var showTerracotta by remember { mutableStateOf(false) }
     // GUI 토글 상태(뷰의 실제 상태를 초기값으로, 전환 시 뷰에 위임)
@@ -133,135 +122,55 @@ fun InGameMenuOverlay(
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .widthIn(max = 360.dp)
+                        .widthIn(max = 380.dp)
                         .fillMaxWidth(if (isCompact()) 0.94f else 0.86f)
-                        .background(
-                            BgSurface,
-                            RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
-                        )
+                        .pixelBackground()
                         // 패널 내부 탭이 스크림으로 전파돼 닫히는 것 방지
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) {}
-                        .verticalScroll(rememberScrollState())
-                        .padding(if (isCompact()) 12.dp else 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (isCompact()) 10.dp else 14.dp)
                 ) {
-                    // 헤더
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            context.getString(R.string.ingame_settings_title),
-                            color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { dismiss() }) {
-                            Text(context.getString(R.string.close_button), color = TextSub, fontSize = 12.sp)
-                        }
-                    }
-
-                    // ── 1) GUI 표시 토글 ──
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(BgItem)
-                            .border(1.dp, BgBorder, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(context.getString(R.string.show_screen_buttons), color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(context.getString(R.string.show_hide_onscreen_controls), color = TextSub, fontSize = 11.sp)
-                        }
-                        Switch(
-                            checked = guiOn,
-                            onCheckedChange = {
-                                guiOn = it
-                                onToggleController()
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Flame,
-                                uncheckedTrackColor = BgBorder
-                            )
-                        )
-                    }
-
-                    // ── 2) 핫바 터치 영역 크기 ──
-                    //   화면 핫바 크기는 마인크래프트 옵션(GUI Scale)에서 바꾸고,
-                    //   여기선 "핫바를 터치로 인식하는 영역"만 거기에 맞춘다.
-                    //   Auto 가 안 맞으면 1~4 로 직접 맞춤(마인크래프트 GUI Scale 단위와 동일).
+                    PixelHeader(stringResource(R.string.ingame_settings_title), { dismiss() }, closes = true)
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(BgItem)
-                            .border(1.dp, BgBorder, RoundedCornerShape(10.dp))
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+                        Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(context.getString(R.string.hotbar_touch_area_label), color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            context.getString(R.string.hotbar_area_size_desc),
-                            color = TextSub, fontSize = 11.sp
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val options = listOf(0 to "Auto", 1 to "1", 2 to "2", 3 to "3", 4 to "4")
-                            options.forEach { (value, label) ->
-                                val selected = hotbarScale == value
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (selected) Flame else BgSurface)
-                                        .border(
-                                            1.dp,
-                                            if (selected) Flame else BgBorder,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .clickable {
-                                            hotbarScale = value
-                                            mc?.setHotbarTouchScale(value)
-                                        }
-                                        .padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        label,
-                                        color = if (selected) Color.White else TextSub,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    )
+                        PixelToggleRow(
+                            icon = PixelIcon.Gamepad,
+                            title = stringResource(R.string.show_screen_buttons),
+                            subtitle = stringResource(R.string.show_hide_onscreen_controls),
+                            checked = guiOn,
+                        ) {
+                            guiOn = it
+                            onToggleController()
+                        }
+
+                        // 화면 핫바 크기는 마인크래프트 옵션(GUI Scale)에서 바꾸고,
+                        // 여기선 "핫바를 터치로 인식하는 영역"만 거기에 맞춘다.
+                        // Auto 가 안 맞으면 1~4 로 직접 맞춤(마인크래프트 GUI Scale 단위와 동일).
+                        PixelSection(
+                            stringResource(R.string.hotbar_touch_area_label),
+                            note = stringResource(R.string.hotbar_area_size_desc),
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(0 to "Auto", 1 to "1", 2 to "2", 3 to "3", 4 to "4").forEach { (value, label) ->
+                                    PixelChip(label, hotbarScale == value, {
+                                        hotbarScale = value
+                                        mc?.setHotbarTouchScale(value)
+                                    }, Modifier.weight(1f), inset = 4.dp)
                                 }
                             }
                         }
-                    }
 
-                    // ── 3) 온라인 LAN (Terracotta) ──
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(BgItem)
-                            .border(1.dp, BgBorder, RoundedCornerShape(10.dp))
-                            .clickable { showTerracotta = true }
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(context.getString(R.string.online_lan_multiplayer_icon), color = Green, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            context.getString(R.string.lan_open_then_join_hint),
-                            color = TextSub, fontSize = 11.sp
-                        )
-                    }
+                        PixelActionRow(
+                            icon = PixelIcon.Globe,
+                            title = stringResource(R.string.online_lan_multiplayer_icon),
+                            subtitle = stringResource(R.string.lan_open_then_join_hint),
+                        ) { showTerracotta = true }
 
-                    Text(
-                        context.getString(R.string.online_lan_open_to_lan_note),
-                        color = TextSub, fontSize = 10.sp
-                    )
+                        Text(stringResource(R.string.online_lan_open_to_lan_note), color = TextSub, fontSize = 10.sp)
+                    }
                 }
             }
         }

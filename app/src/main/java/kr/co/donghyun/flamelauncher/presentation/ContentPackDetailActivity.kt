@@ -1,7 +1,6 @@
 package kr.co.donghyun.flamelauncher.presentation
 
 
-import androidx.compose.ui.platform.LocalContext
 import kr.co.donghyun.flamelauncher.R
 import ContentPackDetailScreen
 import android.content.Context
@@ -14,25 +13,22 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -48,9 +44,9 @@ import kotlinx.coroutines.launch
 import kr.co.donghyun.flamelauncher.BuildConfig
 import kr.co.donghyun.flamelauncher.data.instance.InstanceManager
 import kr.co.donghyun.flamelauncher.presentation.base.BaseActivity
+import kr.co.donghyun.flamelauncher.presentation.ui.pixel.*
 import kr.co.donghyun.flamelauncher.presentation.ui.screen.ContentType
 import kr.co.donghyun.flamelauncher.presentation.ui.theme.*
-import kr.co.donghyun.flamelauncher.presentation.util.window.isTablet
 import kr.co.donghyun.flamelauncher.data.jvm.isLegacyVersion
 import kr.co.donghyun.flamelauncher.data.mods.ContentSource
 import kr.co.donghyun.flamelauncher.data.mods.CurseForgeFile
@@ -322,7 +318,6 @@ class ContentPackDetailActivity : BaseActivity() {
                                         Box(
                                             modifier = Modifier
                                                 .size(if (isSelected) 8.dp else 6.dp)
-                                                .clip(RoundedCornerShape(50))
                                                 .background(
                                                     if (isSelected) Color.White
                                                     else Color.White.copy(alpha = 0.3f)
@@ -419,35 +414,6 @@ private fun InstallTargetDialog(
     onCreateNew: (version: String, loader: ModLoader?) -> Unit,
     hideCreateNew: Boolean = false,   // 데이터팩 등 — 새 인스턴스 생성 섹션 숨김(인스턴스 선택만)
 ) {
-    val context = LocalContext.current
-    val tablet = isTablet()
-
-    // 화면 높이의 90% 를 다이얼로그 최대 높이로. 내용이 짧으면 그만큼만 차지(wrap),
-    // 길면 이 값에서 멈추고 내부 LazyColumn 이 스크롤 → 하단 버튼은 항상 보임.
-    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.9f).dp
-
-
-    val titleSize       = if (tablet) 18.sp else 14.sp
-    val sectionSize     = if (tablet) 15.sp else 12.sp
-    val descSize        = if (tablet) 13.sp else 11.sp
-    val labelSize       = if (tablet) 13.sp else 11.sp
-    val itemTitleSize   = if (tablet) 14.sp else 11.sp
-    val itemSubSize     = if (tablet) 12.sp else 9.sp
-    val chipSize        = if (tablet) 13.sp else 11.sp
-    val buttonSize      = if (tablet) 13.sp else 11.sp
-    val pickerLabelSize = if (tablet) 13.sp else 11.sp
-
-    val dialogWidthRatio  = if (tablet) 0.7f else 0.95f
-    val outerPad          = if (tablet) 22.dp else 16.dp
-    val verticalGap       = if (tablet) 16.dp else 12.dp
-    val sectionGap        = if (tablet) 10.dp else 6.dp
-    val listItemPadH      = if (tablet) 14.dp else 10.dp
-    val listItemPadV      = if (tablet) 12.dp else 9.dp
-    val chipPadH          = if (tablet) 12.dp else 9.dp
-    val chipPadV          = if (tablet) 7.dp else 5.dp
-    val loaderRowPadV     = if (tablet) 12.dp else 8.dp
-    val actionButtonH     = if (tablet) 44.dp else 38.dp
-
     // ── 로더 후보 — supportedLoaders 가 비어있으면 (감지 실패) 폴백으로 전체 ──
     val loaderOptions: List<ModLoader> = when {
         supportedLoaders.isNotEmpty() -> ModLoader.entries.filter { it in supportedLoaders }
@@ -477,302 +443,139 @@ private fun InstallTargetDialog(
         )
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.7f))
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(dialogWidthRatio)
-                    // 짧은 기기에서도 버튼이 안 잘리도록 화면 90%로 상한만 두고, 내용은 wrap
-                    .heightIn(max = maxDialogHeight)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BgSurface)
-                    .border(1.dp, BgBorder, RoundedCornerShape(14.dp))
-                    .clickable(enabled = false) {}
-                    // 키보드/내비게이션 바가 떠도 내용이 안 가려지게
-                    .imePadding()
-                    .padding(outerPad),
-                verticalArrangement = Arrangement.spacedBy(verticalGap)
-            ) {
-                // ── 헤더 (고정) ──
-                Text(context.getString(R.string.install_target_select_for_type, context.getString(contentType.labelRes)),
-                    color = TextMain, fontSize = titleSize, fontWeight = FontWeight.Bold)
-
-                // ── 스크롤 영역 (헤더와 하단 버튼을 제외한 전부) ──
-                //   하나의 LazyColumn 으로 묶어 weight(1f) 를 줘서
-                //   내용이 길어도 하단 버튼이 절대 잘리지 않게 한다.
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(verticalGap)
-                ) {
-                    // ── 안내 줄들 ──
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            val supportLine = when {
-                                supportedLoaders.isEmpty() && contentType.requiresModLoader ->
-                                    context.getString(R.string.supported_loader_info_unavailable)
-                                supportedLoaders.isEmpty() ->
-                                    context.getString(R.string.content_loader_independent)
-                                supportedSingle ->
-                                    context.getString(R.string.mod_loader_only_note, supportedLoaders.first().displayName)
-                                else ->
-                                    "지원 로더: ${supportedLoaders.joinToString(", ") { it.displayName }}"
-                            }
-                            Text(supportLine, color = TextSub, fontSize = descSize)
-
-                            Text(
-                                text = when {
-                                    hideCreateNew && existingInstances.isEmpty() ->
-                                        context.getString(R.string.no_installable_instances)
-                                    hideCreateNew ->
-                                        context.getString(R.string.select_instance_for_datapack)
-                                    existingInstances.isEmpty() ->
-                                        context.getString(R.string.no_compatible_instance_will_create)
-                                    else -> context.getString(R.string.add_to_existing_or_create_new)
-                                },
-                                color = TextSub, fontSize = descSize
-                            )
-                        }
-                    }
-
-                    // ── 기존 인스턴스 ──
-                    if (existingInstances.isNotEmpty()) {
-                        item {
-                            Text(context.getString(R.string.existing_instance_compat_only), color = TextMain,
-                                fontSize = sectionSize, fontWeight = FontWeight.Bold)
-                        }
-                        items(existingInstances) { inst ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(BgDark)
-                                    .border(1.dp, BgBorder, RoundedCornerShape(8.dp))
-                                    .clickable { onUseExisting(inst) }
-                                    .padding(horizontal = listItemPadH, vertical = listItemPadV),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(inst.name, color = TextMain,
-                                        fontSize = itemTitleSize, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "MC ${inst.gameVersion} · ${inst.loader?.displayName ?: "Vanilla"}",
-                                        color = TextSub, fontSize = itemSubSize
-                                    )
-                                }
-                                Text(context.getString(R.string.select_label), color = Flame,
-                                    fontSize = labelSize, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-
-                    // ── 새 인스턴스 만들기 (데이터팩이면 숨김) ──
-                    if (!hideCreateNew) {
-                        if (existingInstances.isNotEmpty()) {
-                            item { HorizontalDivider(color = BgBorder) }
-                        }
-                        item {
-                            Text(context.getString(R.string.create_new_instance), color = TextMain,
-                                fontSize = sectionSize, fontWeight = FontWeight.Bold)
-                        }
-
+    PixelDialog(
+        title = stringResource(R.string.install_target_select_for_type, stringResource(contentType.labelRes)),
+        onDismiss = onDismiss,
+        icon = contentType.icon,
+        maxWidth = 620.dp,
+        scrolls = false,
+        buttons = {
+            PixelButton(stringResource(R.string.cancel_button), onDismiss, Modifier.weight(1f), role = PixelRole.Stone)
+            // 새로 만들고 설치 버튼 — 데이터팩이면 숨김(인스턴스 선택만)
+            if (!hideCreateNew) {
+                // 조합 모드면 selectedCombo, 폴백이면 selectedVersion/selectedLoader 사용
+                PixelButton(
+                    text = stringResource(R.string.create_new_and_install),
+                    onClick = {
                         if (hasCombos) {
-                            // ── 자동 감지된 (버전 × 로더) 조합을 버전별로 그룹지어 리스트로 표시 ──
-                            item {
-                                Text(context.getString(R.string.compatible_version_loader_auto_detect), color = TextSub, fontSize = pickerLabelSize)
-                            }
-                            // 버전 단위로 묶기 (combos 는 이미 최신 버전 → 로더 순으로 정렬돼 있음)
-                            val grouped: Map<String, List<VersionLoaderCombo>> =
-                                supportedCombos.groupBy { it.mcVersion }
-
-                            grouped.forEach { (version, combos) ->
-                                // 버전 헤더 (이름 포함)
-                                item(key = "ver_$version") {
-                                    val nick = mcVersionNickname(version)
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    ) {
-                                        Text("MC $version", color = TextMain,
-                                            fontSize = itemTitleSize, fontWeight = FontWeight.Bold)
-                                        if (nick != null) {
-                                            Text("· $nick", color = TextSub, fontSize = itemSubSize,
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
-                                // 해당 버전의 로더 행들
-                                items(combos, key = { "${it.mcVersion}_${it.loader?.name ?: "vanilla"}" }) { combo ->
-                                    val sel = combo == selectedCombo
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (sel) Flame.copy(alpha = 0.18f) else BgDark)
-                                            .border(1.dp, if (sel) Flame else BgBorder, RoundedCornerShape(8.dp))
-                                            .clickable { selectedCombo = combo }
-                                            .padding(horizontal = listItemPadH, vertical = listItemPadV),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        // 선택 표시 라디오 점
-                                        Box(
-                                            modifier = Modifier
-                                                .size(if (tablet) 16.dp else 14.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(if (sel) Flame else Color.Transparent)
-                                                .border(
-                                                    1.5.dp,
-                                                    if (sel) Flame else TextSub,
-                                                    RoundedCornerShape(50)
-                                                )
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            combo.loader?.displayName ?: "Vanilla",
-                                            color = if (sel) TextMain else TextSub,
-                                            fontSize = itemTitleSize,
-                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (sel) {
-                                            Text(context.getString(R.string.selected_label), color = Flame,
-                                                fontSize = labelSize, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                }
-                            }
+                            selectedCombo?.let { onCreateNew(it.mcVersion, it.loader) }
                         } else {
-                            // ── 폴백: 조합 감지 실패 시 수동으로 버전/로더 선택 ──
-                            item {
-                                Text(context.getString(R.string.version_label), color = TextSub, fontSize = pickerLabelSize)
-                            }
-                            item {
-                                androidx.compose.foundation.lazy.LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(sectionGap)
-                                ) {
-                                    items(fallbackVersions) { v ->
-                                        val sel = v == selectedVersion
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(if (sel) Flame else BgDark)
-                                                .border(1.dp, if (sel) Flame else BgBorder, RoundedCornerShape(16.dp))
-                                                .clickable { selectedVersion = v }
-                                                .padding(horizontal = chipPadH, vertical = chipPadV)
-                                        ) {
-                                            Text(v,
-                                                color = if (sel) Color.White else TextSub,
-                                                fontSize = chipSize,
-                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
-                                        }
-                                    }
-                                }
-                            }
-
-                            item {
-                                Text(
-                                    when {
-                                        loaderLocked -> context.getString(R.string.loader_for_this_mod_only)
-                                        allowVanilla -> context.getString(R.string.type_label2)
-                                        else         -> context.getString(R.string.mod_loader_label)
-                                    },
-                                    color = TextSub, fontSize = pickerLabelSize
-                                )
-                            }
-                            item {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(sectionGap)
-                                ) {
-                                    // Vanilla 칩 — allowVanilla 일 때만
-                                    if (allowVanilla) {
-                                        val sel = selectedLoader == null
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (sel) Flame else BgDark)
-                                                .border(1.dp, if (sel) Flame else BgBorder, RoundedCornerShape(8.dp))
-                                                .clickable { selectedLoader = null }
-                                                .padding(vertical = loaderRowPadV),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("Vanilla",
-                                                color = if (sel) Color.White else TextSub,
-                                                fontSize = chipSize,
-                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
-                                        }
-                                    }
-
-                                    loaderOptions.forEach { loader ->
-                                        val sel = loader == selectedLoader
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (sel) Flame else BgDark)
-                                                .border(1.dp, if (sel) Flame else BgBorder, RoundedCornerShape(8.dp))
-                                                .let {
-                                                    if (loaderLocked) it
-                                                    else it.clickable { selectedLoader = loader }
-                                                }
-                                                .padding(vertical = loaderRowPadV),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(loader.displayName,
-                                                color = if (sel) Color.White else TextSub,
-                                                fontSize = chipSize,
-                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
-                                        }
-                                    }
-                                }
-                            }
+                            onCreateNew(selectedVersion, selectedLoader)
                         }
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = !hasCombos || selectedCombo != null,
+                )
+            }
+        },
+    ) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // ── 안내 줄들 ──
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        when {
+                            supportedLoaders.isEmpty() && contentType.requiresModLoader ->
+                                stringResource(R.string.supported_loader_info_unavailable)
+                            supportedLoaders.isEmpty() ->
+                                stringResource(R.string.content_loader_independent)
+                            supportedSingle ->
+                                stringResource(R.string.mod_loader_only_note, supportedLoaders.first().displayName)
+                            else ->
+                                stringResource(R.string.supported_loaders, supportedLoaders.joinToString(", ") { it.displayName })
+                        },
+                        color = TextSub, fontSize = 11.sp,
+                    )
+                    Text(
+                        stringResource(
+                            when {
+                                hideCreateNew && existingInstances.isEmpty() -> R.string.no_installable_instances
+                                hideCreateNew -> R.string.select_instance_for_datapack
+                                existingInstances.isEmpty() -> R.string.no_compatible_instance_will_create
+                                else -> R.string.add_to_existing_or_create_new
+                            }
+                        ),
+                        color = TextSub, fontSize = 11.sp,
+                    )
+                }
+            }
+
+            // ── 기존 인스턴스 (누르면 바로 설치) ──
+            if (existingInstances.isNotEmpty()) {
+                item { PixelSectionTitle(stringResource(R.string.existing_instance_compat_only)) }
+                items(existingInstances) { inst ->
+                    PixelRowBody(
+                        icon = null,
+                        title = inst.name,
+                        subtitle = "MC ${inst.gameVersion} · ${inst.loader?.displayName ?: "Vanilla"}",
+                        modifier = Modifier.pixelBox(PixelBox.Stone).clickable { onUseExisting(inst) },
+                    ) {
+                        Text(stringResource(R.string.select_label), color = Flame, fontSize = 12.sp, shadow = true)
+                        PixelIconImage(PixelIcon.Forward, 12.dp, shadow = true)
                     }
                 }
+            }
 
-                // ── 하단 버튼 (고정) ──
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(sectionGap)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f).height(actionButtonH),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSub)
-                    ) { Text(context.getString(R.string.cancel_button), fontSize = buttonSize) }
-                    // 새로 만들고 설치 버튼 — 데이터팩이면 숨김(인스턴스 선택만)
-                    if (!hideCreateNew) {
-                        // 조합 모드면 selectedCombo, 폴백이면 selectedVersion/selectedLoader 사용
-                        val createEnabled = if (hasCombos) selectedCombo != null else true
-                        Button(
-                            onClick = {
-                                if (hasCombos) {
-                                    selectedCombo?.let { onCreateNew(it.mcVersion, it.loader) }
-                                } else {
-                                    onCreateNew(selectedVersion, selectedLoader)
-                                }
-                            },
-                            enabled = createEnabled,
-                            modifier = Modifier.weight(1f).height(actionButtonH),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Flame,
-                                disabledContainerColor = BgDark
-                            ),
-                            shape = RoundedCornerShape(8.dp)
+            // ── 새 인스턴스 만들기 (데이터팩이면 숨김) ──
+            if (hideCreateNew) return@LazyColumn
+            item { PixelSectionTitle(stringResource(R.string.create_new_instance), Modifier.padding(top = 6.dp)) }
+
+            if (hasCombos) {
+                // ── 자동 감지된 (버전 × 로더) 조합을 버전별로 그룹지어 리스트로 표시 ──
+                item { Text(stringResource(R.string.compatible_version_loader_auto_detect), color = TextSub, fontSize = 11.sp) }
+                // combos 는 이미 최신 버전 → 로더 순으로 정렬돼 있음
+                supportedCombos.groupBy { it.mcVersion }.forEach { (version, combos) ->
+                    item(key = "ver_$version") {
+                        Row(
+                            Modifier.padding(top = 4.dp),
+                            Arrangement.spacedBy(6.dp),
+                            Alignment.CenterVertically,
                         ) {
-                            Text(context.getString(R.string.create_new_and_install),
-                                color = if (createEnabled) Color.White else TextSub,
-                                fontSize = buttonSize, fontWeight = FontWeight.Bold)
+                            Text("MC $version", color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            mcVersionNickname(version)?.let {
+                                Text("· $it", color = TextSub, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    items(combos, key = { "${it.mcVersion}_${it.loader?.name ?: "vanilla"}" }) { combo ->
+                        PixelOption(
+                            title = combo.loader?.displayName ?: "Vanilla",
+                            subtitle = null,
+                            selected = combo == selectedCombo,
+                            onClick = { selectedCombo = combo },
+                        )
+                    }
+                }
+            } else {
+                // ── 폴백: 조합 감지 실패 시 수동으로 버전/로더 선택 ──
+                item { Text(stringResource(R.string.version_label), color = TextSub, fontSize = 11.sp) }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(fallbackVersions) { v -> PixelChip(v, v == selectedVersion, { selectedVersion = v }) }
+                    }
+                }
+                item {
+                    Text(
+                        stringResource(
+                            when {
+                                loaderLocked -> R.string.loader_for_this_mod_only
+                                allowVanilla -> R.string.type_label2
+                                else         -> R.string.mod_loader_label
+                            }
+                        ),
+                        color = TextSub, fontSize = 11.sp,
+                    )
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+                        if (allowVanilla) {
+                            PixelChip("Vanilla", selectedLoader == null, { selectedLoader = null }, Modifier.weight(1f))
+                        }
+                        loaderOptions.forEach { loader ->
+                            PixelChip(
+                                loader.displayName, loader == selectedLoader, { selectedLoader = loader },
+                                Modifier.weight(1f), enabled = !loaderLocked,
+                            )
                         }
                     }
                 }
@@ -780,6 +583,7 @@ private fun InstallTargetDialog(
         }
     }
 }
+
 /**
  * 데이터팩 설치 시, 인스턴스 선택 후 그 인스턴스의 월드를 고르는 다이얼로그.
  * 월드는 saves/ 아래 level.dat 가 있는 폴더만 후보로 들어온다(호출부에서 listWorldsForInstance 로 필터).
@@ -789,73 +593,40 @@ private fun WorldSelectDialog(
     worlds: List<String>,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
+) = PixelDialog(
+    title = stringResource(R.string.select_world_for_datapack),
+    onDismiss = onDismiss,
+    icon = PixelIcon.Map,
+    buttons = {
+        PixelButton(stringResource(R.string.cancel_button), onDismiss, Modifier.weight(1f), role = PixelRole.Stone)
+    },
 ) {
-    val context = LocalContext.current
-    val tablet = isTablet()
-
-    val titleSize = if (tablet) 18.sp else 14.sp
-    val descSize  = if (tablet) 13.sp else 11.sp
-    val itemSize  = if (tablet) 14.sp else 12.sp
-    val buttonSize = if (tablet) 13.sp else 11.sp
-    val itemPadH  = if (tablet) 14.dp else 12.dp
-    val itemPadV  = if (tablet) 12.dp else 10.dp
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = BgSurface,
-        title = {
-            Text(context.getString(R.string.select_world_for_datapack), color = TextMain, fontSize = titleSize, fontWeight = FontWeight.Bold)
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    context.getString(R.string.datapack_installs_to_world_note),
-                    color = TextSub,
-                    fontSize = descSize
-                )
-                Spacer(Modifier.height(4.dp))
-                worlds.forEach { world ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, BgBorder, RoundedCornerShape(8.dp))
-                            .clickable { onSelect(world) }
-                            .padding(horizontal = itemPadH, vertical = itemPadV)
-                    ) {
-                        Text(
-                            text = "🗺️ $world",
-                            color = TextMain,
-                            fontSize = itemSize,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(context.getString(R.string.cancel_button), color = TextSub, fontSize = buttonSize)
-            }
-        },
-    )
+    Text(stringResource(R.string.datapack_installs_to_world_note), color = TextSub, fontSize = 11.sp)
+    worlds.forEach { world ->
+        PixelRowBody(
+            PixelIcon.Map, world, null,
+            Modifier.pixelBox(PixelBox.Stone).clickable { onSelect(world) },
+        ) { PixelIconImage(PixelIcon.Forward, 12.dp, shadow = true) }
+    }
 }
+
+/** 버전 고르기 한 줄에 쓰는 정보. CurseForge 와 Modrinth 의 모델이 달라서 여기로 모은다. */
+private class VersionRow(
+    val name: String,
+    /** 1 = Release, 2 = Beta, 그 밖 = Alpha */
+    val releaseType: Int,
+    val mcVersion: String?,
+    val loader: String?,
+    val date: String?,
+    val onSelect: () -> Unit,
+)
+
+private val MC_VERSION = Regex("""^\d+\.\d+(\.\d+)?$""")
+private val LOADER_NAMES = listOf("Forge", "Fabric", "NeoForge", "Quilt")
+
 /**
- * 모드팩 "버전(파일) 선택" 다이얼로그.
- *
- * InstallTargetDialog 와 동일한 안 잘리는 레이아웃:
- *   - 바깥 Column 은 heightIn(max = 화면 90%) 으로 상한만 두고 내용은 wrap
- *   - 헤더(제목/안내) 고정, 하단 버튼(취소) 고정
- *   - 가운데 파일 리스트만 LazyColumn weight(1f) 로 스크롤 → 항목이 많아도 다이얼로그가 안 잘림
- *
- * 각 파일에 표시하는 정보:
- *   - displayName (모드팩 릴리스 이름)
- *   - releaseType 배지 (Release / Beta / Alpha)
- *   - 타겟 MC 버전(gameVersions 중 "1.x[.y]")
- *   - 모드로더(gameVersions 중 Forge/Fabric/NeoForge/Quilt)
- *   - 업로드 날짜(fileDate, ISO8601 → yyyy-MM-dd)
+ * 모드팩 "버전(파일) 선택" 다이얼로그 — CurseForge.
+ * 각 파일에 릴리스 이름 · 종류 · 타겟 MC 버전 · 모드로더 · 업로드 날짜를 보여준다.
  */
 @Composable
 private fun ModpackVersionDialog(
@@ -864,189 +635,22 @@ private fun ModpackVersionDialog(
     isLoading: Boolean,
     onDismiss: () -> Unit,
     onSelect: (CurseForgeFile) -> Unit,
-) {
-    val context = LocalContext.current
-    val tablet = isTablet()
-    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.9f).dp
+) = VersionDialog(
+    description = stringResource(R.string.modpack_version_pick_desc_auto, modName),
+    isLoading = isLoading,
+    onDismiss = onDismiss,
+    rows = files.map { file ->
+        VersionRow(
+            name = file.displayName,
+            releaseType = file.releaseType,
+            mcVersion = file.gameVersions.firstOrNull { MC_VERSION.matches(it.trim()) },
+            loader = file.gameVersions.firstOrNull { v -> LOADER_NAMES.any { it.equals(v, ignoreCase = true) } },
+            date = formatFileDate(file.fileDate),
+        ) { onSelect(file) }
+    },
+)
 
-    val titleSize    = if (tablet) 18.sp else 14.sp
-    val descSize     = if (tablet) 13.sp else 11.sp
-    val itemTitle    = if (tablet) 14.sp else 12.sp
-    val itemSub      = if (tablet) 12.sp else 10.sp
-    val chipSize     = if (tablet) 11.sp else 9.sp
-    val buttonSize   = if (tablet) 13.sp else 11.sp
-
-    val dialogWidthRatio = if (tablet) 0.7f else 0.95f
-    val outerPad   = if (tablet) 22.dp else 16.dp
-    val verticalGap = if (tablet) 16.dp else 12.dp
-    val itemPadH   = if (tablet) 14.dp else 11.dp
-    val itemPadV   = if (tablet) 12.dp else 10.dp
-
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.7f))
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(dialogWidthRatio)
-                    .heightIn(max = maxDialogHeight)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BgSurface)
-                    .border(1.dp, BgBorder, RoundedCornerShape(14.dp))
-                    .clickable(enabled = false) {}
-                    .imePadding()
-                    .padding(outerPad),
-                verticalArrangement = Arrangement.spacedBy(verticalGap)
-            ) {
-                // ── 헤더 (고정) ──
-                Text(
-                    context.getString(R.string.select_version_to_install),
-                    color = TextMain, fontSize = titleSize, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    context.getString(R.string.modpack_version_pick_desc_auto, modName),
-                    color = TextSub, fontSize = descSize
-                )
-
-                // ── 가운데 리스트 (스크롤; weight 로 남는 공간 전부 차지) ──
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    when {
-                        isLoading -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(color = Flame, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Text(context.getString(R.string.loading_version_list), color = TextSub, fontSize = descSize)
-                            }
-                        }
-                        files.isEmpty() -> {
-                            Text(
-                                context.getString(R.string.no_versions_to_show_retry),
-                                color = TextSub, fontSize = descSize,
-                                modifier = Modifier.padding(vertical = 16.dp)
-                            )
-                        }
-                        else -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(files) { file ->
-                                    val mcVer = file.gameVersions
-                                        .firstOrNull { Regex("""^\d+\.\d+(\.\d+)?$""").matches(it.trim()) }
-                                    val loader = file.gameVersions.firstOrNull {
-                                        it.equals("Forge", true) || it.equals("Fabric", true) ||
-                                                it.equals("NeoForge", true) || it.equals("Quilt", true)
-                                    }
-                                    val date = formatFileDate(file.fileDate)
-
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(BgItem)
-                                            .border(1.dp, BgBorder, RoundedCornerShape(10.dp))
-                                            .clickable { onSelect(file) }
-                                            .padding(horizontal = itemPadH, vertical = itemPadV),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        // 1줄: 릴리스 이름 + releaseType 배지
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Text(
-                                                text = file.displayName,
-                                                color = TextMain, fontSize = itemTitle, fontWeight = FontWeight.Bold,
-                                                maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            ReleaseTypeBadge(file.releaseType, chipSize)
-                                        }
-                                        // 2줄: MC 버전 · 로더 · 날짜 칩
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            InfoChip(text = mcVer?.let { "MC $it" } ?: context.getString(R.string.mc_version_unknown), fg = Flame, fontSize = chipSize)
-                                            InfoChip(text = loader ?: context.getString(R.string.loader_unknown), fg = TextSub, fontSize = chipSize)
-                                            if (date != null) {
-                                                Text("· $date", color = TextSub, fontSize = itemSub, maxLines = 1)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ── 하단 버튼 (고정) ──
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(context.getString(R.string.cancel_button), color = TextSub, fontSize = buttonSize)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** releaseType(1/2/3) → 색 배지 */
-@Composable
-private fun ReleaseTypeBadge(releaseType: Int, fontSize: androidx.compose.ui.unit.TextUnit) {
-    val (label, color) = when (releaseType) {
-        1 -> "Release" to Color(0xFF4CAF50)
-        2 -> "Beta" to Color(0xFFFFB300)
-        else -> "Alpha" to Color(0xFFE53935)
-    }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(color.copy(alpha = 0.18f))
-            .border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 7.dp, vertical = 3.dp)
-    ) {
-        Text(label, color = color, fontSize = fontSize, fontWeight = FontWeight.Bold)
-    }
-}
-
-/** 정보 칩 (MC 버전 / 로더) */
-@Composable
-private fun InfoChip(text: String, fg: Color, fontSize: androidx.compose.ui.unit.TextUnit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(fg.copy(alpha = 0.12f))
-            .padding(horizontal = 7.dp, vertical = 3.dp)
-    ) {
-        Text(text, color = fg, fontSize = fontSize, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
-}
-
-/**
- * Modrinth 모드팩 "버전 선택" 다이얼로그.
- *
- * CurseForge 의 [ModpackVersionDialog] 와 레이아웃은 동일하지만,
- * 모델이 ModrinthVersion 이고 표시 정보가 다르다:
- *   - 표시 이름: 모델 표준 필드(versionNumber/name)가 모델에 없을 수 있어 파일명으로 폴백
- *   - versionType (release/beta/alpha) 배지 — 문자열이라 [releaseTypeToInt] 로 변환해 기존 배지 재사용
- *   - 타겟 MC 버전(gameVersions 중 "1.x[.y]")
- *   - 모드로더(loaders 첫 항목)
- *   - 게시 날짜(datePublished, ISO8601 → yyyy-MM-dd)
- */
+/** Modrinth 모드팩 "버전 선택" 다이얼로그. */
 @Composable
 private fun ModrinthVersionDialog(
     modName: String,
@@ -1054,146 +658,88 @@ private fun ModrinthVersionDialog(
     isLoading: Boolean,
     onDismiss: () -> Unit,
     onSelect: (ModrinthVersion) -> Unit,
+) = VersionDialog(
+    description = stringResource(R.string.modpack_version_pick_desc_deps, modName),
+    isLoading = isLoading,
+    onDismiss = onDismiss,
+    rows = versions.map { version ->
+        val mcVersion = version.gameVersions.firstOrNull { MC_VERSION.matches(it.trim()) }
+        VersionRow(
+            // 모델에 이름 필드가 없을 수 있어 primary 파일명으로 폴백
+            name = version.files.firstOrNull { it.primary }?.filename
+                ?: version.files.firstOrNull()?.filename
+                ?: mcVersion.orEmpty(),
+            releaseType = releaseTypeToInt(version.versionType),
+            mcVersion = mcVersion,
+            loader = version.loaders.firstOrNull()?.replaceFirstChar { it.uppercase() },
+            date = formatFileDate(version.datePublished),
+        ) { onSelect(version) }
+    },
+)
+
+@Composable
+private fun VersionDialog(
+    description: String,
+    isLoading: Boolean,
+    onDismiss: () -> Unit,
+    rows: List<VersionRow>,
+) = PixelDialog(
+    title = stringResource(R.string.select_version_to_install),
+    onDismiss = onDismiss,
+    maxWidth = 620.dp,
+    scrolls = false,
+    buttons = {
+        PixelButton(stringResource(R.string.cancel_button), onDismiss, Modifier.weight(1f), role = PixelRole.Stone)
+    },
 ) {
-    val context = LocalContext.current
-    val tablet = isTablet()
-    val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.9f).dp
-
-    val titleSize    = if (tablet) 18.sp else 14.sp
-    val descSize     = if (tablet) 13.sp else 11.sp
-    val itemTitle    = if (tablet) 14.sp else 12.sp
-    val itemSub      = if (tablet) 12.sp else 10.sp
-    val chipSize     = if (tablet) 11.sp else 9.sp
-    val buttonSize   = if (tablet) 13.sp else 11.sp
-
-    val dialogWidthRatio = if (tablet) 0.7f else 0.95f
-    val outerPad   = if (tablet) 22.dp else 16.dp
-    val verticalGap = if (tablet) 16.dp else 12.dp
-    val itemPadH   = if (tablet) 14.dp else 11.dp
-    val itemPadV   = if (tablet) 12.dp else 10.dp
-
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.7f))
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center
+    Text(description, color = TextSub, fontSize = 11.sp)
+    when {
+        isLoading -> Row(
+            Modifier.fillMaxWidth().padding(vertical = 20.dp),
+            Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            Alignment.CenterVertically,
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(dialogWidthRatio)
-                    .heightIn(max = maxDialogHeight)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(BgSurface)
-                    .border(1.dp, BgBorder, RoundedCornerShape(14.dp))
-                    .clickable(enabled = false) {}
-                    .imePadding()
-                    .padding(outerPad),
-                verticalArrangement = Arrangement.spacedBy(verticalGap)
-            ) {
-                // ── 헤더 (고정) ──
-                Text(
-                    context.getString(R.string.select_version_to_install),
-                    color = TextMain, fontSize = titleSize, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    context.getString(R.string.modpack_version_pick_desc_deps, modName),
-                    color = TextSub, fontSize = descSize
-                )
-
-                // ── 가운데 리스트 (스크롤) ──
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    when {
-                        isLoading -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(color = Flame, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Text(context.getString(R.string.loading_version_list), color = TextSub, fontSize = descSize)
-                            }
-                        }
-                        versions.isEmpty() -> {
-                            Text(
-                                context.getString(R.string.no_versions_to_show_retry),
-                                color = TextSub, fontSize = descSize,
-                                modifier = Modifier.padding(vertical = 16.dp)
-                            )
-                        }
-                        else -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(versions) { version ->
-                                    val mcVer = version.gameVersions
-                                        .firstOrNull { Regex("""^\d+\.\d+(\.\d+)?$""").matches(it.trim()) }
-                                    val loader = version.loaders.firstOrNull()
-                                        ?.replaceFirstChar { it.uppercase() }
-                                    val date = formatFileDate(version.datePublished)
-                                    // 표시 이름: 모델에 이름 필드가 없을 수 있어 primary 파일명으로 폴백
-                                    val displayName = version.files.firstOrNull { it.primary }?.filename
-                                        ?: version.files.firstOrNull()?.filename
-                                        ?: "버전 ${mcVer ?: ""}".trim()
-
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(BgItem)
-                                            .border(1.dp, BgBorder, RoundedCornerShape(10.dp))
-                                            .clickable { onSelect(version) }
-                                            .padding(horizontal = itemPadH, vertical = itemPadV),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        // 1줄: 버전 이름 + versionType 배지
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Text(
-                                                text = displayName,
-                                                color = TextMain, fontSize = itemTitle, fontWeight = FontWeight.Bold,
-                                                maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            ReleaseTypeBadge(releaseTypeToInt(version.versionType), chipSize)
-                                        }
-                                        // 2줄: MC 버전 · 로더 · 날짜
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            InfoChip(text = mcVer?.let { "MC $it" } ?: context.getString(R.string.mc_version_unknown), fg = Flame, fontSize = chipSize)
-                                            InfoChip(text = loader ?: context.getString(R.string.loader_unknown), fg = TextSub, fontSize = chipSize)
-                                            if (date != null) {
-                                                Text("· $date", color = TextSub, fontSize = itemSub, maxLines = 1)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ── 하단 버튼 (고정) ──
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(context.getString(R.string.cancel_button), color = TextSub, fontSize = buttonSize)
-                    }
-                }
-            }
+            PixelSpinner(size = 20.dp)
+            Text(stringResource(R.string.loading_version_list), color = TextSub, fontSize = 12.sp)
+        }
+        rows.isEmpty() -> Text(
+            stringResource(R.string.no_versions_to_show_retry), Modifier.padding(vertical = 16.dp),
+            color = TextSub, fontSize = 12.sp,
+        )
+        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(rows) { row -> VersionRowItem(row) }
         }
     }
+}
+
+@Composable
+private fun VersionRowItem(row: VersionRow) = Column(
+    Modifier
+        .fillMaxWidth()
+        .pixelBox(PixelBox.Stone)
+        .clickable(onClick = row.onSelect)
+        .padding(horizontal = 12.dp, vertical = 10.dp),
+    Arrangement.spacedBy(7.dp),
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(row.name, Modifier.weight(1f), TextMain, 12.sp, FontWeight.Bold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, shadow = true)
+        // 글자색이 돌 바탕 위에 바로 놓이면 안 읽힌다 — 어두운 칸을 깐다.
+        val (label, color) = when (row.releaseType) {
+            1 -> "Release" to TagRelease
+            2 -> "Beta" to Orange
+            else -> "Alpha" to Red
+        }
+        PixelTag(label, color, Modifier.background(Color.Black.copy(alpha = 0.6f)))
+    }
+    Text(
+        listOfNotNull(
+            row.mcVersion?.let { "MC $it" } ?: stringResource(R.string.mc_version_unknown),
+            row.loader ?: stringResource(R.string.loader_unknown),
+            row.date,
+        ).joinToString(" · "),
+        color = FlameLight, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, shadow = true,
+    )
 }
 
 /** Modrinth versionType("release"/"beta"/"alpha") → ReleaseTypeBadge 가 쓰는 Int(1/2/3) */
