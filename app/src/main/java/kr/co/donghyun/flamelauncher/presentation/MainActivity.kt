@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,8 +52,6 @@ class MainActivity : BaseActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
-    private var loginErrorMessage by mutableStateOf<String?>(null)
-
     private val minecraftLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -66,16 +60,10 @@ class MainActivity : BaseActivity() {
     private val loginLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == RESULT_CANCELED) {
-            val error = result.data?.getStringExtra(LoginActivity.RESULT_ERROR)
-            if (error != null) loginErrorMessage = error
-        } else if (result.resultCode == RESULT_OK) {
-            loginErrorMessage = null
-            viewModel.refreshLoginState()
-        }
+        // 실패는 로그인 화면이 직접 보여주고 다시 시도까지 처리한다.
+        if (result.resultCode == RESULT_OK) viewModel.refreshLoginState()
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreated() {
         hideNavigation()
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(scrim = android.graphics.Color.TRANSPARENT))

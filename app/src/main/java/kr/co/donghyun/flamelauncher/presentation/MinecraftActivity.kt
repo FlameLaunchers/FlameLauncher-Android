@@ -2892,7 +2892,7 @@ class MinecraftActivity : org.libsdl.app.SDLActivity() {
                 val session = MicrosoftAuthManager.loadSession(this)
                 val validSession = if (session != null && !MicrosoftAuthManager.isSessionValid(session)) {
                     try {
-                        MicrosoftAuthManager.refreshSession(session.refreshToken)
+                        kotlinx.coroutines.runBlocking { MicrosoftAuthManager.refreshSession(session.refreshToken) }
                             .also { MicrosoftAuthManager.saveSession(this, it) }
                     } catch (_: Exception) { session }
                 } else session
